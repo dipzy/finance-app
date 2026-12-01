@@ -1,11 +1,29 @@
+# Artefactos de build e IDE
 **/bin/
 **/obj/
 **/TestResults/
+**/.vs/
+**/.vscode/
+**/.idea/
+**/*.user
+
+# Testes (não entram na imagem; só se publica Financas.Api)
+tests/
+
+# Dados locais / SQLite
 **/*.db
 **/*.db-shm
 **/*.db-wal
-**/.vs/
-**/.vscode/
-**/*.user
-Dockerfile
+
+# Repositório e CI (contexto = pasta backend/, mas evita cópias acidentais)
+.git/
+**/.git/
+**/.github/
+
+# Cobertura e documentação (não necessários no runtime)
+**/coverage/
+*.md
+
+# Ficheiros de definição da própria imagem
+Dockerfile*
 .dockerignore
