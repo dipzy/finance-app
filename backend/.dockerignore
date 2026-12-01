@@ -1,3 +1,6 @@
+# Como o .gitignore, mas para o Docker: o que fica fora do contexto do build.
+# Build mais rápido, imagem mais pequena e nada de segredos ou dados copiados por engano.
+
 # Artefactos de build e IDE
 **/bin/
 **/obj/
@@ -7,10 +10,10 @@
 **/.idea/
 **/*.user
 
-# Testes (não entram na imagem; só se publica Financas.Api)
+# Testes (não entram na imagem; só se publica Financas.Api). Correm no GitHub Actions.
 tests/
 
-# Dados locais / SQLite
+# Dados locais / SQLite (os teus dados nunca entram na imagem)
 **/*.db
 **/*.db-shm
 **/*.db-wal
