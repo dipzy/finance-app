@@ -5152,7 +5152,7 @@ export interface components {
              * Format: int32
              * @default 0
              */
-            porAceitar: number;
+            porAceitar: number | string;
         };
         BlocosImportadosDto: {
             lucro: null | components["schemas"]["LinhaFolhaDto"][];
