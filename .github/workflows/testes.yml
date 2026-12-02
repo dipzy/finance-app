@@ -117,11 +117,27 @@ jobs:
         working-directory: frontend
 
       - name: Tipos da API em dia?
+        id: tipos
         working-directory: frontend
         run: |
           if ! npm run --silent gerar:api -- --verificar; then
             echo "::warning title=Contrato da API::services/api-types.ts está desatualizado ou não foi possível gerá-lo. Corre 'npm run gerar:api' em frontend/."
-            echo "## Contrato da API desatualizado" >> "$GITHUB_STEP_SUMMARY"
-            echo "Corre `npm run gerar:api` em `frontend/` e faz commit de `services/api-types.ts`." >> "$GITHUB_STEP_SUMMARY"
+            # Aspas simples: com aspas duplas, as crases seriam executadas pela shell como comandos
+            echo '## Contrato da API desatualizado' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Corre `npm run gerar:api` em `frontend/` e faz commit de `services/api-types.ts`, ou descarrega o artefacto `api-types` desta execução.' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+      # Quando os tipos estão desatualizados, gera a versão certa e guarda-a como artefacto,
+      # para se poder fazer commit sem precisar do SDK do .NET localmente
+      - name: Gerar tipos atualizados
+        if: failure() && steps.tipos.outcome == 'failure'
+        working-directory: frontend
+        run: npm run --silent gerar:api
+
+      - uses: actions/upload-artifact@v6
+        if: failure() && steps.tipos.outcome == 'failure'
+        with:
+          name: api-types
+          path: frontend/services/api-types.ts
+          retention-days: 7
