@@ -133,7 +133,11 @@ jobs:
       - name: Gerar tipos atualizados
         if: failure() && steps.tipos.outcome == 'failure'
         working-directory: frontend
-        run: npm run --silent gerar:api
+        run: |
+          npm run --silent gerar:api
+          echo "::group::Diferenças em services/api-types.ts"
+          git --no-pager diff -- services/api-types.ts
+          echo "::endgroup::"
 
       - uses: actions/upload-artifact@v6
         if: failure() && steps.tipos.outcome == 'failure'
