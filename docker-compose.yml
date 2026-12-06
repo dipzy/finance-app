@@ -1,0 +1,83 @@
+# Arrancar a stack completa localmente:
+#   cp .env.example .env   # preencher Firebase (e passwords se quiseres mudar)
+#   docker compose up --build
+#
+# Frontend: http://localhost:3000
+# API:       http://localhost:8080  (/saude, /scalar só em Development)
+# Postgres:  só na rede interna (hostname "db")
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Dados persistem entre `docker compose down` (só se apagas com -v)
+      - financas_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '${API_PORT:-8080}:8080'
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      PORT: '8080'
+      # Formato Npgsql; o hostname "db" é o nome do serviço na rede do Compose
+      ConnectionStrings__Financas: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Firebase__ProjectId: ${FIREBASE_PROJECT_ID}
+      # O browser abre o frontend neste URL — a API tem de aceitar pedidos CORS daqui
+      Cors__Origens__0: ${CORS_ORIGEM_FRONTEND}
+      Cors__Origens__1: http://127.0.0.1:${FRONTEND_PORT:-3000}
+    # A imagem aspnet não traz curl/wget; bash fala HTTP via /dev/tcp
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /saude/pronta HTTP/1.0\r\n\r\n' >&3 &&
+          head -n1 <&3 | grep -q '200'
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Embutido no JS no build: URL que o browser usa para chegar à API no PC
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL}
+        EXPO_PUBLIC_FIREBASE_API_KEY: ${EXPO_PUBLIC_FIREBASE_API_KEY}
+        EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN}
+        EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${EXPO_PUBLIC_FIREBASE_PROJECT_ID}
+        EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET}
+        EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}
+        EXPO_PUBLIC_FIREBASE_APP_ID: ${EXPO_PUBLIC_FIREBASE_APP_ID}
+        EXPO_PUBLIC_SENTRY_DSN: ${EXPO_PUBLIC_SENTRY_DSN:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${FRONTEND_PORT:-3000}:80'
+
+volumes:
+  financas_pg_data:

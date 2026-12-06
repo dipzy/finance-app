@@ -1,0 +1,27 @@
+# Contexto de build = pasta frontend/. Igual ao .gitignore, mas explícito para o Docker.
+
+node_modules/
+.expo/
+dist/
+web-build/
+coverage/
+
+# Testes e E2E (não entram no bundle de produção)
+__tests__/
+e2e/
+playwright-report/
+test-results/
+
+# Segredos e config local
+.env
+.env*.local
+
+# Repositório e metadados
+.git/
+.github/
+*.md
+Dockerfile*
+.dockerignore
+
+# Firebase CLI (deploy manual; não precisamos na imagem)
+.firebase/
