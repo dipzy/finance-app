@@ -1,11 +1,20 @@
-# Em cada push e pull request: verificar os tipos e correr os testes da app e da API.
-# Se algo falhar, o commit fica marcado a vermelho no GitHub.
+# CI principal: tipos e testes do frontend, build/testes da API, contrato OpenAPI e build Docker.
+# Em cada push para main e em pull requests. Falhas bloqueiam o merge (checks vermelhos).
 name: Testes
 
 on:
   push:
     branches: [main]
   pull_request:
+
+# Só o mínimo para ler o código; não precisamos de escrever no repo nem publicar imagens.
+permissions:
+  contents: read
+
+# Se chegar um push novo na mesma branch, cancela a execução anterior (poupa minutos).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # A app (Expo), na pasta frontend/
@@ -64,9 +73,17 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+          # Cache NuGet entre execuções (chave baseada nos .csproj da solução).
+          cache: true
+          cache-dependency-path: |
+            backend/Financas.sln
+            backend/**/*.csproj
+
+      - name: Restaurar pacotes
+        run: dotnet restore backend/Financas.sln
 
       - name: Compilar
-        run: dotnet build backend/Financas.sln
+        run: dotnet build backend/Financas.sln --no-restore
 
       - name: Testes da API (SQLite)
         run: dotnet test backend/Financas.sln --no-build --filter "BaseDeDados!=PostgreSQL" --collect:"XPlat Code Coverage" --results-directory coverage/sqlite
@@ -112,6 +129,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: |
+            backend/Financas.sln
+            backend/**/*.csproj
 
       - run: npm ci
         working-directory: frontend
@@ -145,3 +166,12 @@ jobs:
           name: api-types
           path: frontend/services/api-types.ts
           retention-days: 7
+
+  # Prova que o Dockerfile da API ainda compila (sem enviar nada para um registry).
+  docker-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build da imagem Docker
+        run: docker build -t financas-api:ci backend
